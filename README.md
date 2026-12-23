@@ -101,18 +101,41 @@ mobilerun mcp install --agent opencode   # ลงทะเบียน MCP ใ�
 
 ## เทียบกับทางเลือกอื่น
 
-| ประเด็น | LINE OA + Messaging API | LINE selfbot (private API) | มือถือจริง + phone-mcp (วิธีในโพสต์) |
+| ประเด็น | LINE OA + Messaging API | LINE selfbot (เช่น `evex-dev/linejs`) | มือถือจริง + `phone-mcp` (`line-realphone-bot`) |
 | --- | --- | --- | --- |
-| ตัวตนที่ส่ง | บัญชีทางการ OA | บัญชีบุคคล ผ่าน API ไม่เป็นทางการ | บัญชีบุคคล ในแอป LINE จริง |
-| ความเสถียร | สูงสุด เป็นช่องทางทางการ | เปราะ API เปลี่ยนได้ตลอด | กลาง UI เปลี่ยนตามเวอร์ชันแอป |
-| ข้อความขาเข้า | webhook ทันที | รับ event ได้ | ไม่มี webhook ต้องเฝ้าการแจ้งเตือนหรือหน้าจอเอง |
-| ความเสี่ยงบัญชี | ต่ำสุด | สูง ผิด Terms เสี่ยงโดนแบน | ต่ำกว่า selfbot แต่การส่งอัตโนมัติจำนวนมากยังเสี่ยงผิดเงื่อนไขการใช้งาน |
-| อุปกรณ์ | ไม่ต้องมี | ไม่ต้องมี | ต้องมีมือถือเปิดทิ้ง ปลดล็อก ชาร์จไฟ ต่อเน็ต |
-| ทำสิ่งที่ API ไม่มี | ไม่ได้ | ได้บางส่วน | ได้ทุกอย่างที่คนแตะบนจอทำได้ |
+| ตัวตนที่ส่ง | บัญชีทางการ OA | บัญชีบุคคล ผ่าน LEGY / Thrift / REST (จำลองเป็น secondary device) | บัญชีบุคคล ในแอป LINE จริงบนเครื่อง |
+| การเชื่อมต่อกับ AI Agent | Webhook + REST API | มี `@evex-dev/linejs-cli` และ **`line mcp`** (stdio MCP + MCP Events webhook) ในตัว | ผ่าน `phone-mcp` + Mobilerun Portal (Accessibility Service) |
+| ความเสถียร | สูงสุด เป็นช่องทางทางการ | กลาง-สูงในระดับโปรโตคอล แต่เปราะเมื่อ LINE เปลี่ยน Thrift/LEGY หรือตรวจเวอร์ชัน | กลาง UI เปลี่ยนตามเวอร์ชันแอป หรือสะดุดเมื่อมี pop-up/OEM ฆ่าแอปเบื้องหลัง |
+| ข้อความขาเข้า | webhook ทันที | รับ real-time event ได้ (`line listen` NDJSON / MCP Events webhook) | ไม่มี webhook ในตัว ต้องเฝ้าการแจ้งเตือนหรืออ่านหน้าจอเอง |
+| ความเร็วและต้นทุน token | เร็ว ไม่ใช้ LLM ในการส่ง | เร็วระดับมิลลิวินาที ประหยัด token เพราะไม่ต้องอ่านภาพ/UI tree | ช้ากว่า และใช้ token สูงกว่าในโหมด LLM (ลดได้ด้วย macro `tap_text`) |
+| ความเสี่ยงบัญชี | ต่ำสุด | สูง ผิด ToS; เอกสาร LINEJS เตือนว่า login ซ้ำด้วย email/pass เสี่ยงถูกจำกัดบัญชี | ต่ำกว่าในแง่ client fingerprint (เป็นแอปจริง) แต่ส่งอัตโนมัติจำนวนมากยังผิด ToS |
+| ความปลอดภัยเชิงระบบ | คุมสิทธิ์ด้วย channel token | ไฟล์ `~/.linejs/*.json` เก็บ auth token + E2EE key ต้องระวังไม่ให้รั่ว | Portal ใช้ Accessibility Service อ่านได้ทุกแอป เสี่ยงข้อมูลรั่วและ prompt injection |
+| อุปกรณ์และสภาวะแวดล้อม | ไม่ต้องมี (รันบนเซิร์ฟเวอร์) | ไม่ต้องมีมือถือ รัน headless บน Node.js / Bun / Deno ได้เลย | ต้องมีมือถือ Android เปิดทิ้ง ปลดล็อก ชาร์จไฟ ต่อเน็ต |
+| ทำสิ่งที่ API ไม่มี | ไม่ได้ | ได้กว้างมาก (Talk, OpenChat/Square, Note, Album, VOOM, LIFF, raw Thrift) แต่ Call ได้แค่ control plane | ได้ทุกอย่างที่คนแตะบนจอทำได้ รวมถึง UI-only flow และตรวจฟองข้อความ/สถานะอ่านจริง |
 
-ข้อสรุปเชิงปฏิบัติ: งานทางการปริมาณมากควรใช้ LINE OA
-วิธีมือถือจริงเหมาะกับงานเฉพาะที่ต้องใช้บัญชีบุคคลหรือฟีเจอร์ในแอป
-ที่ API ทางการไม่มี และปริมาณข้อความไม่สูง
+ข้อสรุปเชิงปฏิบัติ: งานทางการปริมาณมากควรใช้ LINE OA; หากต้องการใช้บัญชีบุคคลแบบ headless เร็ว มี event stream และต่อ MCP ได้ทันที `evex-dev/linejs` ตอบโจทย์กว่า ส่วนวิธีมือถือจริงเหมาะกับงานเฉพาะที่ต้องใช้แอปจริงบนเครื่อง หรือฟีเจอร์ที่โปรโตคอล/API ทำไม่ได้
+
+## เจาะลึกเปรียบเทียบ: Real-Phone Bot vs `evex-dev/linejs`
+
+จากการศึกษา [evex-dev/linejs](https://github.com/evex-dev/linejs) (ไลบรารี TypeScript/JavaScript + CLI + MCP server สำหรับ LINE SelfBot) พบจุดต่างเชิงสถาปัตยกรรมที่น่าสนใจเมื่อเทียบกับแนวทางมือถือจริงใน repo นี้:
+
+1. **ชั้นที่เข้าไปควบคุม (Protocol Layer vs UI Layer)**
+   - **`linejs`**: คุยกับ LINE ผ่านโปรโตคอล LEGY / Thrift / REST โดยตรง จำลองอุปกรณ์รอง (`DESKTOPWIN`, `DESKTOPMAC`, `ANDROIDSECONDARY`, `IOSIPAD` ฯลฯ) และจัดการ E2EE (Letter Sealing) เองผ่านการล็อกอิน QR code ในครั้งแรก
+   - **Real-Phone Bot**: ควบคุมผ่าน UI จริงของ `jp.naver.line.android` ด้วยวงจร **perceive -> act -> verify** ไม่ต้อง reverse-engineer โปรโตคอล และได้ session ของแอปหลักโดยตรง
+2. **การเชื่อมต่อเข้ากับ AI Agent (`line mcp` vs `phone-mcp`)**
+   - **`linejs`** มี `@evex-dev/linejs-cli` พร้อมคำสั่ง `line mcp` ที่เปิดเครื่องมือ `list_linejs_cli` และ `execute_linejs_cli` (รัน in-process ไม่ผ่าน shell) รวมถึง **MCP Events** (`line.message.received`, `line.message.edited`, `line.openchat.message.received`) ส่งออกเป็น Standard Webhooks (HMAC-SHA256) ให้ agent รับ event ขาเข้าได้ทันที
+   - **Real-Phone Bot** อาศัย `phone-mcp` + Mobilerun Portal ซึ่งเก่งเรื่องตรวจยืนยันผลบนหน้าจอจริง แต่ยังไม่มีระบบ event/webhook ขาเข้าแบบ native
+3. **ข้อควรระวังเฉพาะทางของแต่ละฝั่ง**
+   - **`linejs`**:
+     - การล็อกอินด้วย token อย่างเดียวอาจขาด group E2EE keys (ควรล็อกอิน QR ครั้งแรกแล้ว reuse session)
+     - ขณะรัน `line listen` LINE จะมองว่ามี secondary device ทำงานอยู่ หากตั้งค่า `notificationDisabledWithSub` เป็น `true` แจ้งเตือนบนมือถืออาจถูกปิดชั่วคราว
+     - งาน Call รองรับเฉพาะ control plane ยังไม่เปิดสื่อเสียง/วิดีโอจริง
+   - **Real-Phone Bot**:
+     - ต้องดูแลสุขภาพเครื่องจริง (แบต, หน้าจอไม่ดับ, ColorOS ไม่ฆ่า Accessibility Service)
+     - ข้อความบนหน้าจอปนกับ UI ของระบบ ต้องป้องกัน prompt injection และแยกเครื่องทดสอบออกจากข้อมูลส่วนตัว
+4. **แนวคิด Hybrid (ใช้ร่วมกัน)**
+   - ใช้ **`linejs`** (`line listen` / MCP Events) เป็นชั้นรับข้อความขาเข้า อ่านประวัติแชท หรือส่งข้อความงานอัตโนมัติแบบ headless ที่ต้องการความเร็วและประหยัด token
+   - ใช้ **Real-Phone Bot** เฉพาะกรณีที่ต้องทำผ่านแอปจริงบนมือถือ (เช่น flow ที่ไม่มีใน Thrift API, งานที่ต้องตรวจหลักฐานบนหน้าจอจริง หรือเลี่ยงการเปิด secondary session เพิ่ม)
 
 ## แนวทางทำซ้ำสำหรับ repo นี้ (ข้อเสนอ ยังไม่ได้ลงมือ)
 
@@ -197,5 +220,7 @@ mobilerun mcp install --agent opencode   # ลงทะเบียน MCP ใ�
 - โพสต์ต้นฉบับ: https://www.facebook.com/tinothamjarat/posts/pfbid0nQWbPZnKkfPUDE4bXJeHfQ2B6sPEv7ECWrjnjthHKV5ZM59zhSZtaLorAQsxeG4Kl
 - Mobilerun (GitHub, MIT): https://github.com/droidrun/mobilerun
 - Mobilerun บน PyPI: https://pypi.org/project/mobilerun/1.0.0/
+- LINEJS (GitHub): https://github.com/evex-dev/linejs
+- LINEJS CLI & MCP Server: https://github.com/evex-dev/linejs/blob/main/packages/cli/README.md
 
-บันทึกเมื่อ 22 ธันวาคม 2026
+บันทึกเมื่อ 22 ธันวาคม 2026 (อัปเดตเปรียบเทียบ `evex-dev/linejs` เมื่อ 23 ธันวาคม 2026)
